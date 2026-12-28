@@ -201,6 +201,12 @@ func parseMD(md []byte) ast.Node {
 	return mdparser.Parse(md)
 }
 
+func renderMD(doc ast.Node) template.HTML {
+	// The renderer tracks used heading IDs. Each page needs its own set.
+	renderer := html.NewRenderer(html.RendererOptions{})
+	return template.HTML(markdown.Render(doc, renderer))
+}
+
 func readPostMetadata(fname string) (*postMetadata, error) {
 	// metadata files are stored next to each post but with the .meta.json extension
 	fnameNoExt := strings.TrimSuffix(fname, filepath.Ext(fname))
@@ -251,7 +257,7 @@ func plural(n int) string {
 	return ""
 }
 
-func renderPostsPage(posts []post, data templateData, renderer *html.Renderer, templateFile, destpath string) error {
+func renderPostsPage(posts []post, data templateData, templateFile, destpath string) error {
 	fmt.Printf(":: Found %d posts\n", len(posts))
 
 	// render to listing page
@@ -263,7 +269,7 @@ func renderPostsPage(posts []post, data templateData, renderer *html.Renderer, t
 			bodystr = fmt.Sprintf("%s%d. [%s](%s) (%s)\n    - %s\n", bodystr, idx, p.title, p.url, dateStr, p.summary)
 		}
 		doc := parseMD([]byte(bodystr))
-		data.Body = template.HTML(markdown.Render(doc, renderer))
+		data.Body = renderMD(doc)
 		outpath := filepath.Join(destpath, "posts.html")
 		fmt.Printf("   Saving posts: %s\n", outpath)
 		htmlData, err := makeHTML(data, templateFile)
@@ -316,9 +322,6 @@ func renderPages(conf siteConfig) error {
 		return fmt.Errorf("rendering pages: %w", err)
 	}
 
-	htmlOpts := html.RendererOptions{}
-	renderer := html.NewRenderer(htmlOpts)
-
 	posts := make([]post, 0, npages)
 
 	for idx, fname := range pagesmd {
@@ -353,7 +356,7 @@ func renderPages(conf siteConfig) error {
 
 		// reverse render posts
 		// data.Body[nposts-idx-1] = template.HTML(string(safe))
-		data.Body = template.HTML(markdown.Render(doc, renderer))
+		data.Body = renderMD(doc)
 
 		// make potential parent directory
 		outpathpar, _ := filepath.Split(outpath)
@@ -376,7 +379,7 @@ func renderPages(conf siteConfig) error {
 		fmt.Printf(" -> %s\n", outpath)
 		pagelist[idx] = outpath
 	}
-	renderPostsPage(posts, data, renderer, templateFile, destpath)
+	renderPostsPage(posts, data, templateFile, destpath)
 	fmt.Println(":: Rendering complete!")
 	return nil
 }
